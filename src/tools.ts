@@ -225,7 +225,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     {
       title: "Get Yandex Delivery offers",
       description:
-        "Get bookable delivery options (offers) for a full shipment: price, delivery and pickup windows. Sorted by total price. " +
+        "Get bookable delivery options (offers) for a full shipment: price, delivery and pickup windows. Sorted by total price, then earliest delivery. " +
         "Offers are temporary quotes that expire (expires_at); nothing is booked until yd_confirm_offer. " +
         "Destination is a pickup point id (self_pickup) or a door address (time_interval).",
       inputSchema: {
@@ -250,7 +250,9 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     (args) =>
       run(async () => {
         if (!args.pickup_point_id === !args.address) throw new Error("Pass exactly one of pickup_point_id or address");
-        const firstBarcode = args.places[0]?.barcode;
+        // The API requires items[].place_barcode, so every place needs a barcode: generate missing ones.
+        const places = args.places.map((p, i) => ({ ...p, barcode: p.barcode ?? `${args.operator_request_id}-${i + 1}` }));
+        const firstBarcode = places[0]!.barcode;
         const body = strip({
           info: strip({ operator_request_id: args.operator_request_id, comment: args.comment, merchant_id: args.merchant_id }),
           source: strip({
@@ -294,7 +296,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
               }),
             }),
           ),
-          places: args.places.map(({ barcode, ...physical_dims }) => strip({ barcode, physical_dims })),
+          places: places.map(({ barcode, ...physical_dims }) => ({ barcode, physical_dims })),
           billing_info: strip({ payment_method: args.payment_method, delivery_cost: args.delivery_cost }),
           recipient_info: args.recipient,
           last_mile_policy: args.pickup_point_id ? "self_pickup" : "time_interval",
@@ -315,7 +317,13 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
               pickup_interval: d.pickup_interval,
             });
           })
-          .sort((a, b) => amount(a.pricing_total) - amount(b.pricing_total));
+          .sort(
+            (a, b) =>
+              amount(a.pricing_total) - amount(b.pricing_total) ||
+              String((a.delivery_interval as Json | undefined)?.min ?? "").localeCompare(
+                String((b.delivery_interval as Json | undefined)?.min ?? ""),
+              ),
+          );
         return { count: offers.length, offers };
       }),
   );
@@ -332,10 +340,11 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       inputSchema: {
         ...s.requestRef,
         history: z.boolean().default(true).describe("Also fetch the status history"),
+        full: z.boolean().default(false).describe("Also return the raw request (items, places, billing)"),
       },
       annotations: READ,
     },
-    ({ request_id, request_code, history }) =>
+    ({ request_id, request_code, history, full }) =>
       run(async () => {
         if (!request_id && !request_code) throw new Error("Pass request_id or request_code");
         const info = await client.request<Json>("/request/info", { query: { request_id, request_code } });
@@ -358,7 +367,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
           const h = await client.request<Json>("/request/history", { query: { request_id: id } });
           state_history = h?.state_history;
         }
-        return strip({ summary, state_history, request: info });
+        return strip({ summary, state_history, request: full ? info : undefined });
       }),
   );
 

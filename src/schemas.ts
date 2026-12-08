@@ -64,7 +64,7 @@ export const item = z.object({
 });
 
 export const place = z.object({
-  barcode: z.string().optional().describe("Box barcode; generated when omitted (custom barcodes need manager approval)"),
+  barcode: z.string().optional().describe("Box barcode; defaults to '<operator_request_id>-<n>'"),
   ...placeDims.shape,
 });
 

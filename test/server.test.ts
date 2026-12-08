@@ -243,6 +243,34 @@ test("yd_get_request by request_code resolves the id for history", async () => {
   assert.deepEqual(res.json.state_history, [{ status: "CREATED", request: "r-1" }]);
   assert.equal(fake.calls[0]!.url.searchParams.get("request_code"), "order-42");
   assert.equal(fake.calls[0]!.url.searchParams.has("request_id"), false);
+  assert.equal(res.json.request, undefined);
+  const full = await call(await connect(fake.fetchFn), "yd_get_request", { request_id: "r-1", history: false, full: true });
+  assert.equal(full.json.request.request_id, "r-1");
+});
+
+test("yd_get_offers generates missing place barcodes and links items to the first place", async () => {
+  const fake = fakeYandex({ "POST /offers/create": () => ({ json: { offers: [] } }) });
+  const res = await call(await connect(fake.fetchFn), "yd_get_offers", {
+    ...shipment,
+    places: [
+      { dx: 20, dy: 15, dz: 10, weight_gross: 1500 },
+      { barcode: "MINE", dx: 10, dy: 10, dz: 10, weight_gross: 500 },
+    ],
+    pickup_point_id: "p",
+  });
+  assert.equal(res.isError, false);
+  const body = fake.calls[0]!.body as { places: { barcode: string }[]; items: { place_barcode: string }[] };
+  assert.deepEqual(body.places.map((p) => p.barcode), ["order-42-1", "MINE"]);
+  assert.equal(body.items[0]!.place_barcode, "order-42-1");
+});
+
+test("yd_get_offers breaks price ties by earliest delivery", async () => {
+  const offer = (id: string, min: string) => ({ offer_id: id, offer_details: { pricing_total: "355.63 RUB", delivery_interval: { min } } });
+  const fake = fakeYandex({
+    "POST /offers/create": () => ({ json: { offers: [offer("late", "2026-12-12T06:00:00Z"), offer("early", "2026-12-10T06:00:00Z")] } }),
+  });
+  const res = await call(await connect(fake.fetchFn), "yd_get_offers", { ...shipment, pickup_point_id: "p" });
+  assert.deepEqual(res.json.offers.map((o: { offer_id: string }) => o.offer_id), ["early", "late"]);
 });
 
 test("yd_confirm_offer and yd_cancel_request post the ids", async () => {

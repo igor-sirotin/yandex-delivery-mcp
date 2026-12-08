@@ -28,6 +28,8 @@ Units follow the API: weight in grams, dimensions in centimetres, money inputs i
 
 The test environment (`YANDEX_DELIVERY_ENV=test`, `b2b.taxi.tst.yandex.net`) works without a contract: Yandex publishes a test token and a test warehouse on the [API overview page](https://yandex.ru/support/delivery-profile/ru/api/other-day/). Copy the token from there into `YANDEX_DELIVERY_TOKEN` (it isn't stored in this repo); in `test` the station defaults to the published test warehouse `fbed3aa1-2cc6-4370-ab4d-59c5cc9bb924`.
 
+The test environment answers `pickup-points/list` with HTTP 500 for any filter (checked 2026-12-08), so `yd_find_pickup_points` only works in production. Door delivery (`address`) works end to end in test.
+
 ## Configuration
 
 | Variable | Default | |
