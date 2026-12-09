@@ -9,12 +9,12 @@ test("requires a token", () => {
   assert.throws(() => loadConfig({ YANDEX_DELIVERY_ENV: "test" }), /YANDEX_DELIVERY_TOKEN/);
 });
 
-test("defaults to production, writable, ~/Downloads, no station", () => {
+test("defaults to production, writable, no download dir, no station", () => {
   const c = loadConfig({ YANDEX_DELIVERY_TOKEN: "t" });
   assert.equal(c.baseUrl, "https://b2b-authproxy.taxi.yandex.net");
   assert.equal(c.token, "t");
   assert.equal(c.readOnly, false);
-  assert.equal(c.downloadDir, join(homedir(), "Downloads"));
+  assert.equal(c.downloadDir, undefined);
   assert.equal(c.defaultStationId, undefined);
 });
 
