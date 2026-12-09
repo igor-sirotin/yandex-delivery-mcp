@@ -2,7 +2,7 @@
 
 Local (stdio) [MCP](https://modelcontextprotocol.io) server for the [Yandex Delivery](https://dostavka.yandex.ru) "other day" API (доставка в другой день: parcels to pickup points, parcel lockers and doors across Russia), for Claude Desktop and other MCP clients.
 
-It runs on your machine, talks to `b2b-authproxy.taxi.yandex.net` with your own API token, and saves shipping labels to a local folder.
+It runs on your machine and talks to `b2b-authproxy.taxi.yandex.net` with your own API token. Shipping labels come back inside the tool result as embedded PDF resources; writing them to disk is opt-in.
 
 ## Tools
 
@@ -15,7 +15,7 @@ It runs on your machine, talks to `b2b-authproxy.taxi.yandex.net` with your own 
 | `yd_get_request` | Request details, current status, status history, tracking link and pickup code, by request id or your own order number | |
 | `yd_confirm_offer` | Book an offer, creating a delivery request | yes |
 | `yd_cancel_request` | Cancel a request | yes, destructive |
-| `yd_download_labels` | Generate a labels PDF and save it to `YANDEX_DELIVERY_DOWNLOAD_DIR` | yes (local file) |
+| `yd_download_labels` | Generate a labels PDF; returned inline in the tool result, optionally also saved to `YANDEX_DELIVERY_DOWNLOAD_DIR` | yes |
 
 Write tools carry MCP annotations (`readOnlyHint: false`, `destructiveHint` on cancel), so Claude Desktop asks before running them. Set `YANDEX_DELIVERY_READ_ONLY=true` to not register them at all.
 
@@ -39,7 +39,7 @@ The test environment answers `pickup-points/list` with HTTP 500 for any filter (
 | `YANDEX_DELIVERY_STATION_ID` | test station in `test` | Default source station |
 | `YANDEX_DELIVERY_BASE_URL` | | Override the API host entirely |
 | `YANDEX_DELIVERY_READ_ONLY` | `false` | `true` registers only lookup/price/track tools |
-| `YANDEX_DELIVERY_DOWNLOAD_DIR` | `~/Downloads` | Where `yd_download_labels` saves PDFs |
+| `YANDEX_DELIVERY_DOWNLOAD_DIR` | unset | If set, `yd_download_labels` also writes PDFs here. Unset: PDFs only come back inline |
 
 ## Install
 

@@ -13,7 +13,8 @@ export type Config = {
   token: string;
   baseUrl: string;
   readOnly: boolean;
-  downloadDir: string;
+  /** Optional: where yd_download_labels also writes PDFs. Unset means inline only. */
+  downloadDir?: string;
   /** Default source station (your warehouse or drop-off point) when a tool call doesn't name one. */
   defaultStationId?: string;
 };
@@ -41,7 +42,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     token,
     baseUrl: (env.YANDEX_DELIVERY_BASE_URL?.trim() || BASE_URLS[ydEnv]).replace(/\/+$/, ""),
     readOnly: truthy(env.YANDEX_DELIVERY_READ_ONLY),
-    downloadDir: expandHome(env.YANDEX_DELIVERY_DOWNLOAD_DIR?.trim() || "~/Downloads"),
+    downloadDir: env.YANDEX_DELIVERY_DOWNLOAD_DIR?.trim() ? expandHome(env.YANDEX_DELIVERY_DOWNLOAD_DIR.trim()) : undefined,
     defaultStationId: env.YANDEX_DELIVERY_STATION_ID?.trim() || (isTest ? PUBLIC_TEST_STATION_ID : undefined),
   };
 }

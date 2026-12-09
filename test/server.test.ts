@@ -16,7 +16,7 @@ async function connect(fetchFn: typeof fetch, opts: { readOnly?: boolean; downlo
       token: "tok",
       baseUrl: BASE,
       readOnly: opts.readOnly ?? false,
-      downloadDir: opts.downloadDir ?? tmpdir(),
+      downloadDir: opts.downloadDir,
       defaultStationId: opts.station === null ? undefined : (opts.station ?? "station-1"),
     },
     fetchFn,
@@ -284,13 +284,34 @@ test("yd_confirm_offer and yd_cancel_request post the ids", async () => {
   assert.deepEqual(fake.calls.map((c) => c.body), [{ offer_id: "o-1" }, { request_id: "r-1" }]);
 });
 
-test("yd_download_labels saves the PDF", async () => {
-  const pdf = new TextEncoder().encode("%PDF-1.4 fake");
-  const fake = fakeYandex({ "POST /request/generate-labels": () => ({ bytes: pdf }) });
-  const dir = await mkdtemp(join(tmpdir(), "yd-"));
-  const res = await call(await connect(fake.fetchFn, { downloadDir: dir }), "yd_download_labels", { request_ids: ["r-1", "r-2"] });
-  assert.equal(res.isError, false);
-  assert.equal(res.json.file, join(dir, "yandex-delivery-labels-r-1_r-2.pdf"));
-  assert.equal(await readFile(res.json.file, "utf8"), "%PDF-1.4 fake");
+function labelsFake() {
+  return fakeYandex({ "POST /request/generate-labels": () => ({ bytes: new TextEncoder().encode("%PDF-1.4 fake") }) });
+}
+
+async function labelsRaw(client: Client) {
+  return (await client.callTool({ name: "yd_download_labels", arguments: { request_ids: ["r-1", "r-2"] } })) as CallToolResult;
+}
+
+test("yd_download_labels returns the PDF inline and writes nothing by default", async () => {
+  const fake = labelsFake();
+  const res = await labelsRaw(await connect(fake.fetchFn));
+  assert.equal(res.isError ?? false, false);
+  const meta = JSON.parse((res.content[0] as { text: string }).text);
+  assert.equal(meta.file, undefined);
+  assert.equal(meta.name, "yandex-delivery-labels-r-1_r-2.pdf");
+  const embedded = res.content[1] as { type: string; resource: { uri: string; mimeType: string; blob: string } };
+  assert.equal(embedded.type, "resource");
+  assert.equal(embedded.resource.mimeType, "application/pdf");
+  assert.equal(embedded.resource.uri, "yandex-delivery://labels/yandex-delivery-labels-r-1_r-2.pdf");
+  assert.equal(Buffer.from(embedded.resource.blob, "base64").toString(), "%PDF-1.4 fake");
   assert.deepEqual(fake.calls[0]!.body, { request_ids: ["r-1", "r-2"], label_size_mm: "100x150" });
+});
+
+test("yd_download_labels also saves to YANDEX_DELIVERY_DOWNLOAD_DIR when set", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "yd-"));
+  const res = await labelsRaw(await connect(labelsFake().fetchFn, { downloadDir: dir }));
+  const meta = JSON.parse((res.content[0] as { text: string }).text);
+  assert.equal(meta.file, join(dir, "yandex-delivery-labels-r-1_r-2.pdf"));
+  assert.equal(await readFile(meta.file, "utf8"), "%PDF-1.4 fake");
+  assert.equal(res.content[1]?.type, "resource");
 });

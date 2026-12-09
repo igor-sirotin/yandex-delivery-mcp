@@ -9,7 +9,8 @@ import * as s from "./schemas.ts";
 export type ToolDeps = {
   client: YandexDeliveryClient;
   readOnly: boolean;
-  downloadDir: string;
+  /** If set, labels are also written here. Otherwise they are only returned inline. */
+  downloadDir?: string;
   defaultStationId?: string;
 };
 
@@ -33,7 +34,8 @@ function fail(err: unknown): CallToolResult {
 
 async function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
   try {
-    return ok(await fn());
+    const out = await fn();
+    return (out as CallToolResult)?.content ? (out as CallToolResult) : ok(out);
   } catch (err) {
     return fail(err);
   }
@@ -409,7 +411,9 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     "yd_download_labels",
     {
       title: "Download Yandex Delivery labels",
-      description: `Generate shipping labels (PDF) for one or more requests and save the file to ${deps.downloadDir}. Returns the file path.`,
+      description:
+        "Generate shipping labels (PDF) for one or more requests. The PDF is returned in the result as an embedded resource" +
+        (deps.downloadDir ? ` and also saved to ${deps.downloadDir}.` : "."),
       inputSchema: {
         request_ids: z.array(z.string().min(1)).min(1).max(100),
         label_size_mm: z.enum(["210x297", "100x150", "75x120", "58x60", "58x40"]).default("100x150"),
@@ -424,11 +428,24 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
         if (contentType && !/pdf|octet-stream/i.test(contentType)) {
           throw new Error(`Expected a PDF, got ${contentType}: ${data.toString("utf8").slice(0, 300)}`);
         }
-        await mkdir(deps.downloadDir, { recursive: true });
         const ids = args.request_ids.join("_").replace(/[^\w.-]/g, "").slice(0, 80);
-        const file = join(deps.downloadDir, `yandex-delivery-labels-${ids}.pdf`);
-        await writeFile(file, data);
-        return { file, bytes: data.length };
+        const name = `yandex-delivery-labels-${ids}.pdf`;
+        let file: string | undefined;
+        if (deps.downloadDir) {
+          await mkdir(deps.downloadDir, { recursive: true });
+          file = join(deps.downloadDir, name);
+          await writeFile(file, data);
+        }
+        const result: CallToolResult = {
+          content: [
+            { type: "text", text: JSON.stringify(strip({ name, file, bytes: data.length }), null, 2) },
+            {
+              type: "resource",
+              resource: { uri: `yandex-delivery://labels/${name}`, mimeType: "application/pdf", blob: data.toString("base64") },
+            },
+          ],
+        };
+        return result;
       }),
   );
 }
