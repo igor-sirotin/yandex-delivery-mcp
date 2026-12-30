@@ -74,6 +74,8 @@ Settings → Developer → Edit Config opens `claude_desktop_config.json`
 
 Use an absolute path, and the absolute path to `node` if Claude Desktop can't find it (`which node`; common with nvm/fnm). Restart Claude Desktop. Logs are in `~/Library/Logs/Claude/mcp-server-yandex-delivery.log` on macOS.
 
+Requests contain names, phone numbers and addresses of recipients. They go to Yandex and, as tool input and output, to the AI client you connect and its model provider. The server itself keeps nothing, apart from PDFs in `YANDEX_DELIVERY_DOWNLOAD_DIR` if you set it.
+
 The config file holds the token in plain text. It stays on your machine; don't commit it anywhere.
 
 Try: "Find Yandex pickup points near Красная площадь and price a 1.5 kg box 20×15×10 cm to the nearest one" or "What's the status of my Yandex Delivery order order-42?"
@@ -90,3 +92,9 @@ npm run inspect   # MCP Inspector against dist/ (set the env vars first)
 Sources: `src/client.ts` (bearer-token JSON client), `src/tools.ts` (tool definitions), `src/schemas.ts` (zod input schemas), `src/config.ts` (env vars), `src/index.ts` (stdio entry point).
 
 API reference: [yandex.ru/support/delivery-profile/ru/api/other-day/ref](https://yandex.ru/support/delivery-profile/ru/api/other-day/ref/).
+
+## License
+
+[Apache License 2.0](LICENSE).
+
+Not affiliated with, endorsed by or connected to Yandex. The name is used only to say which API this works with.
